@@ -1,3 +1,12 @@
+# IntelliJ
+.idea/
+
+# Gradle
+gradle/wrapper/gradle-wrapper.jar
+
+# Webp files
+*.webp
+
 # Built application files
 *.apk
 *.aab
