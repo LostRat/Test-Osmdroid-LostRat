@@ -4,7 +4,7 @@ import android.Manifest;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
 import android.os.Bundle;
-import android.util.DisplayMetrics;
+import android.util.Log;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -16,16 +16,24 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import org.osmdroid.api.IMapController;
 import org.osmdroid.config.Configuration;
+import org.osmdroid.tileprovider.MapTileProviderArray;
 import org.osmdroid.tileprovider.MapTileProviderBasic;
+import org.osmdroid.tileprovider.modules.IArchiveFile;
+import org.osmdroid.tileprovider.modules.MBTilesFileArchive;
+import org.osmdroid.tileprovider.modules.MapTileFileArchiveProvider;
+import org.osmdroid.tileprovider.modules.MapTileModuleProviderBase;
 import org.osmdroid.tileprovider.tilesource.ITileSource;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.tileprovider.tilesource.XYTileSource;
 import org.osmdroid.util.GeoPoint;
+import org.osmdroid.views.CustomZoomButtonsController;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider;
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay;
 import org.osmdroid.mapsforge.MapsForgeTileSource;
 import org.osmdroid.mapsforge.MapsForgeTileProvider;
 import org.osmdroid.tileprovider.util.SimpleRegisterReceiver;
+
 
 import org.mapsforge.map.android.graphics.AndroidGraphicFactory;
 import org.mapsforge.map.rendertheme.XmlRenderTheme;
@@ -41,11 +49,22 @@ public class MainActivity extends AppCompatActivity {
     private MapView mapView;
     private IMapController mapController;
     private MyLocationNewOverlay locationOverlay;
-    private boolean isOnlineMap = true;
     private File portlandMap;
+    private File forestParkMap;
     MapsForgeTileSource fromFiles;
     MapsForgeTileProvider forge;
 
+    private int minZoom = 2;
+    private int maxZoom = 21;
+
+    private enum MapSource {
+        ONLINE_MAPNIK,
+        OFFLINE_PORTLAND,
+        OFFLINE_FOREST_PARK,
+        ONLINE_USGS_TOPO
+    }
+
+    private MapSource currentMapSource = MapSource.OFFLINE_PORTLAND;
 
 
     @Override
@@ -57,9 +76,11 @@ public class MainActivity extends AppCompatActivity {
 
         Configuration.getInstance().setUserAgentValue(getPackageName());
 
-        portlandMap = copyAssetToInternalStorage("maps/portland.map", "portland.map");
+        portlandMap = copyAssetToInternalStorage("maps/portland-202502.map", "portland-202502.map");
+        forestParkMap = copyAssetToInternalStorage("mbtiles/ForestPark-z15-202306.mbtiles", "ForestPark-z15-202306.mbtiles");
 
-        if (portlandMap == null) {
+
+        if (portlandMap == null || forestParkMap == null) {
             Toast.makeText(this, "Error copying map file", Toast.LENGTH_LONG).show();
             return;
         }
@@ -67,14 +88,39 @@ public class MainActivity extends AppCompatActivity {
         mapView = findViewById(R.id.map);
         mapController = mapView.getController();
 
+        mapView.setTilesScaledToDpi(true);
         mapView.setMultiTouchControls(true);
-        mapView.setMinZoomLevel(2D);
-        mapView.setMaxZoomLevel(21D);
-        mapView.setBuiltInZoomControls(true);
+        mapView.getZoomController().setVisibility(CustomZoomButtonsController.Visibility.ALWAYS);
         mapView.setZoomLevel(16D);
 
         locationOverlay = new MyLocationNewOverlay(new GpsMyLocationProvider(this), mapView);
         mapView.getOverlays().add(this.locationOverlay);
+
+        mapView.addMapListener(new org.osmdroid.events.DelayedMapListener(new org.osmdroid.events.MapListener() {
+            public boolean onZoom(final org.osmdroid.events.ZoomEvent e) {
+                Log.i("MAIN", "onZoom: " + e.toString());
+//                mapView.postDelayed(() -> {
+//                    if (mapView.getTileProvider() != null) {
+//                        mapView.getTileProvider().clearTileCache();
+//                        mapView.invalidate();
+//                    }
+//                }, 100);
+                return false;
+//                return true;
+            }
+
+            public boolean onScroll(final org.osmdroid.events.ScrollEvent e) {
+                Log.i("MAIN", "onScroll: " + e.toString());
+//                mapView.postDelayed(() -> {
+//                    if (mapView.getTileProvider() != null) {
+//                        mapView.getTileProvider().clearTileCache();
+//                        mapView.invalidate();
+//                    }
+//                }, 200);
+                return false;
+//                return true;
+            }
+        }, 300));
 
         requestLocationPermissions();
 
@@ -84,11 +130,31 @@ public class MainActivity extends AppCompatActivity {
         FloatingActionButton fabToggleMap = findViewById(R.id.fab_toggle_map);
         fabToggleMap.setOnClickListener(v -> toggleMapSource());
 
-//        switchToOnlineMap();
-        switchToOfflineMap();
+        switchToCurrentMapSource();
     }
 
-    private void switchToOnlineMap() {
+    private void switchToCurrentMapSource() {
+        switch (currentMapSource) {
+            case ONLINE_MAPNIK:
+                switchToOnlineMapnik();
+                break;
+            case OFFLINE_PORTLAND:
+                switchToOfflinePortlandMap();
+                break;
+            case OFFLINE_FOREST_PARK:
+                switchToOfflineForestParkMap();
+                break;
+            case ONLINE_USGS_TOPO:
+                switchToOnlineUsgsTopo();
+                break;
+        }
+        mapView.setMinZoomLevel((double) minZoom);
+        mapView.setMaxZoomLevel((double) maxZoom + 2);
+    }
+
+    private void switchToOnlineMapnik() {
+        minZoom = 2;
+        maxZoom = 19;
         GeoPoint center = (GeoPoint) mapView.getMapCenter();
         double zoom = mapView.getZoomLevelDouble();
 
@@ -98,12 +164,29 @@ public class MainActivity extends AppCompatActivity {
         mapController.setCenter(center);
         mapController.setZoom(zoom);
 
-        isOnlineMap = true;
-        Toast.makeText(this, "Switched to Online Map", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Switched to Online Map (Mapnik)", Toast.LENGTH_SHORT).show();
         centerMap();
     }
 
-    private void switchToOfflineMap() {
+    private void switchToOnlineUsgsTopo() {
+        minZoom = 2;
+        maxZoom = 18;
+        GeoPoint center = (GeoPoint) mapView.getMapCenter();
+        double zoom = mapView.getZoomLevelDouble();
+
+        mapView.setTileProvider(new MapTileProviderBasic(getApplicationContext(), TileSourceFactory.USGS_TOPO));
+        mapView.setTileSource(TileSourceFactory.USGS_TOPO);
+
+        mapController.setCenter(center);
+        mapController.setZoom(zoom);
+
+        Toast.makeText(this, "Switched to Online Map (USGS Topo)", Toast.LENGTH_SHORT).show();
+        centerMap();
+    }
+
+    private void switchToOfflinePortlandMap() {
+        minZoom = 10;
+        maxZoom = 18;
         GeoPoint center = (GeoPoint) mapView.getMapCenter();
         double zoom = mapView.getZoomLevelDouble();
 
@@ -129,7 +212,6 @@ public class MainActivity extends AppCompatActivity {
             }
             mapController.setZoom(zoom);
 
-            isOnlineMap = false;
             Toast.makeText(this, "Switched to Offline Map (Portland)", Toast.LENGTH_SHORT).show();
 
         } catch (Exception ex) {
@@ -138,12 +220,51 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void toggleMapSource() {
-        if (isOnlineMap) {
-            switchToOfflineMap();
-        } else {
-            switchToOnlineMap();
+    private void switchToOfflineForestParkMap() {
+        GeoPoint center = (GeoPoint) mapView.getMapCenter();
+        double zoom = mapView.getZoomLevelDouble();
+
+        try {
+            mapView.getTileProvider().clearTileCache();
+
+            MBTilesMetaData metaData = new MBTilesMetaData(forestParkMap);
+            minZoom = metaData.getMinZoom();
+            maxZoom = metaData.getMaxZoom();
+
+            if (zoom > maxZoom) {
+                zoom = maxZoom;
+            }
+
+            ITileSource tileSource = new XYTileSource("ForestPark", minZoom, maxZoom, 256, ".jpg", new String[]{});
+
+            IArchiveFile[] archiveFiles = {MBTilesFileArchive.getDatabaseFileArchive(forestParkMap)};
+            MapTileModuleProviderBase moduleProvider = new MapTileFileArchiveProvider(new SimpleRegisterReceiver(this), tileSource, archiveFiles);
+
+            mapView.setTileProvider(new MapTileProviderArray(tileSource, null, new MapTileModuleProviderBase[]{moduleProvider}));
+            moduleProvider.setTileSource(tileSource);
+
+            org.osmdroid.util.BoundingBox bounds = metaData.getBounds();
+            if (bounds != null && !bounds.contains(mapView.getMapCenter())) {
+                mapController.setCenter(bounds.getCenter());
+            } else {
+                mapController.setCenter(center);
+            }
+            metaData.close();
+
+            mapController.setZoom(zoom);
+            Toast.makeText(this, "Switched to Offline Map (Forest Park)", Toast.LENGTH_SHORT).show();
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            Toast.makeText(this, "Error creating mbtiles tile source: " + ex.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+
+    private void toggleMapSource() {
+        int nextMapIndex = (currentMapSource.ordinal() + 1) % MapSource.values().length;
+        currentMapSource = MapSource.values()[nextMapIndex];
+        switchToCurrentMapSource();
         mapView.invalidate();
     }
 
@@ -172,17 +293,22 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void centerMap() {
-        if (isOnlineMap) {
+        if (currentMapSource == MapSource.ONLINE_MAPNIK || currentMapSource == MapSource.ONLINE_USGS_TOPO) {
             if (locationOverlay.getMyLocation() != null) {
                 mapController.animateTo(locationOverlay.getMyLocation());
                 locationOverlay.enableFollowLocation();
             } else {
                 Toast.makeText(this, "Waiting for location...", Toast.LENGTH_SHORT).show();
             }
-        } else {
+        } else if (currentMapSource == MapSource.OFFLINE_PORTLAND) {
             locationOverlay.disableFollowLocation();
             GeoPoint portlandCenter = new GeoPoint(45.5231, -122.6765);
             mapController.setCenter(portlandCenter);
+        } else if (currentMapSource == MapSource.OFFLINE_FOREST_PARK) {
+            locationOverlay.disableFollowLocation();
+            // You might want to center on a specific point in Forest Park
+            GeoPoint forestParkCenter = new GeoPoint(45.55, -122.75);
+            mapController.setCenter(forestParkCenter);
         }
     }
 
