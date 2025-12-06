@@ -28,6 +28,7 @@ import org.osmdroid.tileprovider.tilesource.XYTileSource;
 import org.osmdroid.util.GeoPoint;
 import org.osmdroid.views.CustomZoomButtonsController;
 import org.osmdroid.views.MapView;
+import org.osmdroid.views.overlay.CopyrightOverlay;
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider;
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay;
 import org.osmdroid.mapsforge.MapsForgeTileSource;
@@ -72,6 +73,14 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         AndroidGraphicFactory.createInstance(this.getApplication());
 
+        // Handle edge-to-edge display
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content), (v, insets) -> {
+            int statusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
+            int navigationBarHeight = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom;
+            v.setPadding(0, statusBarHeight, 0, navigationBarHeight);
+            return insets;
+        });
+
         setContentView(R.layout.activity_main);
 
         Configuration.getInstance().setUserAgentValue(getPackageName());
@@ -96,6 +105,8 @@ public class MainActivity extends AppCompatActivity {
         locationOverlay = new MyLocationNewOverlay(new GpsMyLocationProvider(this), mapView);
         mapView.getOverlays().add(this.locationOverlay);
 
+        CopyrightOverlay copyrightOverlay = new CopyrightOverlay(this);
+        mapView.getOverlays().add(copyrightOverlay);
         mapView.addMapListener(new org.osmdroid.events.DelayedMapListener(new org.osmdroid.events.MapListener() {
             public boolean onZoom(final org.osmdroid.events.ZoomEvent e) {
                 Log.i("MAIN", "onZoom: " + e.toString());
