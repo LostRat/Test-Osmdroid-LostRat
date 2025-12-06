@@ -92,7 +92,7 @@ public class MainActivity extends AppCompatActivity {
 
 
         if (portlandMap == null || forestParkMap == null) {
-            Toast.makeText(this, "Error copying map file", Toast.LENGTH_LONG).show();
+            Snackbar.make(findViewById(android.R.id.content), "Error copying map file", Snackbar.LENGTH_LONG).show();
             return;
         }
 
