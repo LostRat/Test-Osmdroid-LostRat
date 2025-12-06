@@ -13,6 +13,8 @@ import android.util.Log;
 import com.google.android.material.snackbar.Snackbar;
 
 import androidx.annotation.NonNull;
+
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -43,6 +45,7 @@ import org.osmdroid.views.overlay.Overlay;
 import org.osmdroid.views.overlay.Polyline;
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider;
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay;
+import org.osmdroid.util.BoundingBox;
 import org.osmdroid.mapsforge.MapsForgeTileSource;
 import org.osmdroid.mapsforge.MapsForgeTileProvider;
 import org.osmdroid.tileprovider.util.SimpleRegisterReceiver;
@@ -167,12 +170,15 @@ public class MainActivity extends AppCompatActivity {
 
         FloatingActionButton fabToggleMap = findViewById(R.id.fab_toggle_map);
         fabToggleMap.setOnClickListener(v -> toggleMapSource());
+        fabToggleMap.setOnLongClickListener(v -> {
+            showMapSourceSelectionDialog();
+            return true;
+        });
 
         FloatingActionButton fabToggleGpx = findViewById(R.id.fab_toggle_gpx);
         fabToggleGpx.setOnClickListener(v -> toggleGpxTrack());
         fabToggleGpx.setOnLongClickListener(v -> {
-            Log.i("MAIN", "fabToggleGpx long pressed");
-            cycleGpxColorStyle();
+            showGpxColorSelectionDialog();
             return true;
         });
 
@@ -190,10 +196,35 @@ public class MainActivity extends AppCompatActivity {
 
     private void toggleGpxTrack() {
         if (!gpxTracks.isEmpty()) {
+            boolean isVisible = false;
             for (Polyline track : gpxTracks) {
-                track.setVisible(!track.isVisible());
+                isVisible = !track.isVisible(); // Toggle state
+                track.setVisible(isVisible);
+            }
+
+            if (isVisible) {
+                ensureGpxVisible();
             }
             mapView.invalidate();
+        }
+    }
+
+    private void ensureGpxVisible() {
+        if (gpxTracks.isEmpty()) return;
+
+        java.util.List<GeoPoint> allPoints = new java.util.ArrayList<>();
+        for (Polyline track : gpxTracks) {
+            allPoints.addAll(track.getActualPoints());
+        }
+
+        if (!allPoints.isEmpty()) {
+            BoundingBox trackBounds = BoundingBox.fromGeoPoints(allPoints);
+            BoundingBox mapBounds = mapView.getBoundingBox();
+
+            if (!mapBounds.overlaps(trackBounds, 0.0)) {
+                mapController.animateTo(trackBounds.getCenter());
+                Snackbar.make(mapView, "Panning to GPX Track", Snackbar.LENGTH_SHORT).show();
+            }
         }
     }
 
@@ -250,6 +281,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             mapView.invalidate();
+            ensureGpxVisible();
         } catch (IOException | XmlPullParserException e) {
             e.printStackTrace();
             Snackbar.make(mapView, "Error reading or parsing GPX file", Snackbar.LENGTH_SHORT).show();
@@ -454,6 +486,49 @@ public class MainActivity extends AppCompatActivity {
         switchToCurrentMapSource();
         mapView.invalidate();
         saveMapState();
+    }
+
+    private void showMapSourceSelectionDialog() {
+        String[] mapSourceNames = new String[MapSource.values().length];
+        for (int i = 0; i < MapSource.values().length; i++) {
+            mapSourceNames[i] = MapSource.values()[i].name();
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Select Map Source")
+                .setItems(mapSourceNames, (dialog, which) -> {
+                    currentMapSource = MapSource.values()[which];
+                    switchToCurrentMapSource();
+                    mapView.invalidate();
+                    saveMapState();
+                })
+                .show();
+    }
+
+    private void showGpxColorSelectionDialog() {
+        String[] colorStyleNames = new String[]{
+                "Green to Blue (Low -> High)",
+                "Blue to Red (Low -> High)",
+                "Red to Green (Low -> High)"
+        };
+
+        // Ensure we don't go out of bounds if enum changes
+        if (colorStyleNames.length != GpxColorStyle.values().length) {
+            colorStyleNames = new String[GpxColorStyle.values().length];
+            for (int i = 0; i < GpxColorStyle.values().length; i++) {
+                colorStyleNames[i] = GpxColorStyle.values()[i].name();
+            }
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("Select Track Color Scheme")
+                .setItems(colorStyleNames, (dialog, which) -> {
+                    currentGpxColorStyle = GpxColorStyle.values()[which];
+                    Snackbar.make(mapView, "GPX Color Style: " + currentGpxColorStyle.name(), Snackbar.LENGTH_SHORT).show();
+                    drawGpxTrack();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void requestLocationPermissions() {
