@@ -1,9 +1,14 @@
 package com.pdxzone.test_osmdroid_lostrat;
 
 import android.Manifest;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
+import android.os.AsyncTask;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import com.google.android.material.snackbar.Snackbar;
 
@@ -11,9 +16,14 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
+import org.mapsforge.map.android.graphics.AndroidGraphicFactory;
+import org.mapsforge.map.android.rendertheme.AssetsRenderTheme;
+import org.mapsforge.map.rendertheme.XmlRenderTheme;
 import org.osmdroid.api.IMapController;
 import org.osmdroid.config.Configuration;
 import org.osmdroid.tileprovider.MapTileProviderArray;
@@ -38,14 +48,14 @@ import org.osmdroid.mapsforge.MapsForgeTileProvider;
 import org.osmdroid.tileprovider.util.SimpleRegisterReceiver;
 
 
-import org.mapsforge.map.android.graphics.AndroidGraphicFactory;
-import org.mapsforge.map.rendertheme.XmlRenderTheme;
-import org.mapsforge.map.android.rendertheme.AssetsRenderTheme;
+import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_PERMISSIONS_REQUEST_CODE = 1;
@@ -56,18 +66,32 @@ public class MainActivity extends AppCompatActivity {
     private File forestParkMap;
     MapsForgeTileSource fromFiles;
     MapsForgeTileProvider forge;
+    private List<Polyline> gpxTracks = new java.util.ArrayList<>();
 
     private int minZoom = 2;
     private int maxZoom = 21;
+
+    private File geopackageDb;
+
+    private List<Overlay> geopackageFeatureOverlays = new ArrayList<>();
+    private boolean geopackageLayersVisible = true;
 
     private enum MapSource {
         ONLINE_MAPNIK,
         OFFLINE_PORTLAND,
         OFFLINE_FOREST_PARK,
-        ONLINE_USGS_TOPO
+        ONLINE_USGS_TOPO,
+        GEOPACKAGE_TEST
+    }
+
+    private enum GpxColorStyle {
+        GREEN_TO_BLUE,
+        BLUE_TO_RED,
+        RED_TO_GREEN
     }
 
     private MapSource currentMapSource = MapSource.OFFLINE_PORTLAND;
+    private GpxColorStyle currentGpxColorStyle = GpxColorStyle.GREEN_TO_BLUE;
 
 
     @Override
@@ -89,6 +113,7 @@ public class MainActivity extends AppCompatActivity {
 
         portlandMap = copyAssetToInternalStorage("maps/portland-202502.map", "portland-202502.map");
         forestParkMap = copyAssetToInternalStorage("mbtiles/ForestPark-z15-202306.mbtiles", "ForestPark-z15-202306.mbtiles");
+        geopackageDb = copyAssetToInternalStorage("geopackages/test_roads.gpkg", "test_roads.gpkg");
 
 
         if (portlandMap == null || forestParkMap == null) {
@@ -143,8 +168,136 @@ public class MainActivity extends AppCompatActivity {
         FloatingActionButton fabToggleMap = findViewById(R.id.fab_toggle_map);
         fabToggleMap.setOnClickListener(v -> toggleMapSource());
 
+        FloatingActionButton fabToggleGpx = findViewById(R.id.fab_toggle_gpx);
+        fabToggleGpx.setOnClickListener(v -> toggleGpxTrack());
+        fabToggleGpx.setOnLongClickListener(v -> {
+            Log.i("MAIN", "fabToggleGpx long pressed");
+            cycleGpxColorStyle();
+            return true;
+        });
+
+        FloatingActionButton fabToggleGeopackage = findViewById(R.id.fab_toggle_geopackage);
+        fabToggleGeopackage.setOnClickListener(v -> toggleGeopackageLayers());
+        fabToggleGeopackage.setOnLongClickListener(v -> {
+            flashGeopackageLayers(5, 200);
+            return true;
+        });
+
+        drawGpxTrack();
         switchToCurrentMapSource();
+        restoreMapState();
     }
+
+    private void toggleGpxTrack() {
+        if (!gpxTracks.isEmpty()) {
+            for (Polyline track : gpxTracks) {
+                track.setVisible(!track.isVisible());
+            }
+            mapView.invalidate();
+        }
+    }
+
+    private void cycleGpxColorStyle() {
+        int nextColorIndex = (currentGpxColorStyle.ordinal() + 1) % GpxColorStyle.values().length;
+        currentGpxColorStyle = GpxColorStyle.values()[nextColorIndex];
+        Snackbar.make(mapView, "GPX Color Style: " + currentGpxColorStyle.name(), Snackbar.LENGTH_SHORT).show();
+        drawGpxTrack();
+    }
+
+    private void drawGpxTrack() {
+        // Clear existing track segments
+        for (Polyline track : gpxTracks) {
+            mapView.getOverlays().remove(track);
+        }
+        gpxTracks.clear();
+
+        try {
+            InputStream inputStream = getAssets().open("tracks/track_20180616_060103_play_FP_.gpx");
+            GpxTrack gpxTrackData = GPXParser.parse(inputStream);
+
+            if (gpxTrackData.points.size() < 2) {
+                return;
+            }
+
+            double minEle = Double.MAX_VALUE;
+            double maxEle = Double.MIN_VALUE;
+            for (double ele : gpxTrackData.elevations) {
+                if (ele < minEle) {
+                    minEle = ele;
+                }
+                if (ele > maxEle) {
+                    maxEle = ele;
+                }
+            }
+
+            for (int i = 0; i < gpxTrackData.points.size() - 1; i++) {
+                Polyline border = new Polyline();
+                border.addPoint(gpxTrackData.points.get(i));
+                border.addPoint(gpxTrackData.points.get(i + 1));
+                border.setColor(android.graphics.Color.BLACK);
+                border.setWidth(24f);
+                mapView.getOverlays().add(border);
+                gpxTracks.add(border);
+
+                Polyline segment = new Polyline();
+                segment.addPoint(gpxTrackData.points.get(i));
+                segment.addPoint(gpxTrackData.points.get(i + 1));
+                int color = getColorForElevation(gpxTrackData.elevations.get(i), minEle, maxEle);
+                segment.setColor(color);
+                segment.setWidth(18f);
+                mapView.getOverlays().add(segment);
+                gpxTracks.add(segment);
+            }
+
+            mapView.invalidate();
+        } catch (IOException | XmlPullParserException e) {
+            e.printStackTrace();
+            Snackbar.make(mapView, "Error reading or parsing GPX file", Snackbar.LENGTH_SHORT).show();
+        }
+    }
+
+    private int getColorForElevation(double elevation, double minEle, double maxEle) {
+        float[] hsv = new float[3];
+        switch (currentGpxColorStyle) {
+            case GREEN_TO_BLUE:
+                hsv[0] = (float) (120 * (1 - (elevation - minEle) / (maxEle - minEle))); // Hue from green to blue
+                break;
+            case BLUE_TO_RED:
+                hsv[0] = (float) (240 * (1 - (elevation - minEle) / (maxEle - minEle))); // Hue from blue to red
+                break;
+            case RED_TO_GREEN:
+                hsv[0] = (float) (0 + 120 * (elevation - minEle) / (maxEle - minEle)); // Hue from red to green
+                break;
+        }
+        hsv[1] = 1;
+        hsv[2] = 1;
+        return android.graphics.Color.HSVToColor(hsv);
+    }
+
+//    private int getColorForElevation(double elevation, double minEle, double maxEle) {
+//        float[] hsv = new float[3];
+//        hsv[0] = (float) (120 * (1 - (elevation - minEle) / (maxEle - minEle))); // Hue from green to blue
+//        hsv[1] = 1;
+//        hsv[2] = 1;
+//        return android.graphics.Color.HSVToColor(hsv);
+//    }
+
+    //Electric blue to neon green:
+    //hsv[0] = (float) (210 - 90 * (elevation - minEle) / (maxEle - minEle));
+
+    //Neon yellow to electric blue:
+    // hsv[0] = (float) (60 + 150 * (elevation - minEle) / (maxEle - minEle));
+
+    //purple
+    //hsv[0] = (float) (180 + 120 * (elevation - minEle) / (maxEle - minEle));
+//    private int getColorForElevation(double elevation, double minEle, double maxEle) {
+//        float[] hsv = new float[3];
+//        // Hue from cyan (180) to magenta (300) - neon and contrasts with red
+//        hsv[0] = (float) (60 + 150 * (elevation - minEle) / (maxEle - minEle));
+//        hsv[1] = 1.0f; // Full saturation for neon effect
+//        hsv[2] = 1.0f; // Full brightness for neon effect
+//        return android.graphics.Color.HSVToColor(hsv);
+//    }
 
     private void switchToCurrentMapSource() {
         switch (currentMapSource) {
@@ -160,52 +313,50 @@ public class MainActivity extends AppCompatActivity {
             case ONLINE_USGS_TOPO:
                 switchToOnlineUsgsTopo();
                 break;
+            case GEOPACKAGE_TEST:
+                switchToGeopackageTest();
+                break;
         }
         mapView.setMinZoomLevel((double) minZoom);
         mapView.setMaxZoomLevel((double) maxZoom + 2);
     }
 
     private void switchToOnlineMapnik() {
+        Log.d("MAIN","SWITCHING TO ONLINE MAPNIK");
         minZoom = 2;
-        maxZoom = 19;
-        GeoPoint center = (GeoPoint) mapView.getMapCenter();
-        double zoom = mapView.getZoomLevelDouble();
-
+        maxZoom = 14;
         mapView.setTileProvider(new MapTileProviderBasic(getApplicationContext(), TileSourceFactory.MAPNIK));
         mapView.setTileSource(TileSourceFactory.MAPNIK);
-
-        mapController.setCenter(center);
-        mapController.setZoom(zoom);
-
-        Toast.makeText(this, "Switched to Online Map (Mapnik)", Toast.LENGTH_SHORT).show();
-        centerMap();
+        if (!geopackageFeatureOverlays.isEmpty()) {
+            mapView.getOverlays().removeAll(geopackageFeatureOverlays);
+            geopackageFeatureOverlays.clear();
+        }
+        Snackbar.make(mapView, "Switched to Online Map (Mapnik)", Snackbar.LENGTH_SHORT).show();
     }
 
     private void switchToOnlineUsgsTopo() {
-        minZoom = 2;
-        maxZoom = 18;
-        GeoPoint center = (GeoPoint) mapView.getMapCenter();
-        double zoom = mapView.getZoomLevelDouble();
+     Log.d("MAIN","SWITCHING TO ONLINE USGS TOPO");
 
+        minZoom = 2;
+        maxZoom = 14;
         mapView.setTileProvider(new MapTileProviderBasic(getApplicationContext(), TileSourceFactory.USGS_TOPO));
         mapView.setTileSource(TileSourceFactory.USGS_TOPO);
-
-        mapController.setCenter(center);
-        mapController.setZoom(zoom);
-
-        Toast.makeText(this, "Switched to Online Map (USGS Topo)", Toast.LENGTH_SHORT).show();
-        centerMap();
+        if (!geopackageFeatureOverlays.isEmpty()) {
+            mapView.getOverlays().removeAll(geopackageFeatureOverlays);
+            geopackageFeatureOverlays.clear();
+        }
+        Snackbar.make(mapView, "Switched to Online Map (USGS Topo)", Snackbar.LENGTH_SHORT).show();
     }
 
     private void switchToOfflinePortlandMap() {
         minZoom = 10;
         maxZoom = 18;
-        GeoPoint center = (GeoPoint) mapView.getMapCenter();
-        double zoom = mapView.getZoomLevelDouble();
 
         float gridScaleFactor = DisplayScalingUtils.getLineScaleFactor(this, 0.6f);
 
         try {
+            Log.d("MAIN","SWITCHING TO OFFLINE PORTLAND MAP (MapsForge)");
+
             XmlRenderTheme theme = new AssetsRenderTheme(getApplicationContext().getAssets(), "themes/", "default-path.xml");
             fromFiles = MapsForgeTileSource.createFromFiles(new File[]{portlandMap}, theme, "default-path.xml");
 
@@ -220,32 +371,33 @@ public class MainActivity extends AppCompatActivity {
 
             if (fromFiles.getBoundsOsmdroid() != null && !fromFiles.getBoundsOsmdroid().contains(mapView.getMapCenter())) {
                 mapController.setCenter(fromFiles.getBoundsOsmdroid().getCenterWithDateLine());
-            } else {
-                mapController.setCenter(center);
             }
-            mapController.setZoom(zoom);
 
-            Toast.makeText(this, "Switched to Offline Map (Portland)", Toast.LENGTH_SHORT).show();
+            if (!geopackageFeatureOverlays.isEmpty()) {
+                mapView.getOverlays().removeAll(geopackageFeatureOverlays);
+                geopackageFeatureOverlays.clear();
+            }
+
+            Snackbar.make(mapView, "Switched to Offline Map (Portland)", Snackbar.LENGTH_SHORT).show();
 
         } catch (Exception ex) {
             ex.printStackTrace();
-            Toast.makeText(this, "Error creating mapsforge tile source: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+            Snackbar.make(mapView, "Error creating mapsforge tile source: " + ex.getMessage(), Snackbar.LENGTH_LONG).show();
         }
     }
 
     private void switchToOfflineForestParkMap() {
-        GeoPoint center = (GeoPoint) mapView.getMapCenter();
-        double zoom = mapView.getZoomLevelDouble();
-
         try {
+            Log.d("MAIN","SWITCHING TO OFFLINE FOREST PARK MAP (MBTiles)");
+
             mapView.getTileProvider().clearTileCache();
 
             MBTilesMetaData metaData = new MBTilesMetaData(forestParkMap);
             minZoom = metaData.getMinZoom();
             maxZoom = metaData.getMaxZoom();
 
-            if (zoom > maxZoom) {
-                zoom = maxZoom;
+            if (mapView.getZoomLevelDouble() > maxZoom) {
+                mapController.setZoom(maxZoom);
             }
 
             ITileSource tileSource = new XYTileSource("ForestPark", minZoom, maxZoom, 256, ".jpg", new String[]{});
@@ -259,26 +411,49 @@ public class MainActivity extends AppCompatActivity {
             org.osmdroid.util.BoundingBox bounds = metaData.getBounds();
             if (bounds != null && !bounds.contains(mapView.getMapCenter())) {
                 mapController.setCenter(bounds.getCenter());
-            } else {
-                mapController.setCenter(center);
             }
             metaData.close();
 
-            mapController.setZoom(zoom);
-            Toast.makeText(this, "Switched to Offline Map (Forest Park)", Toast.LENGTH_SHORT).show();
+            if (!geopackageFeatureOverlays.isEmpty()) {
+                mapView.getOverlays().removeAll(geopackageFeatureOverlays);
+                geopackageFeatureOverlays.clear();
+            }
+
+            Snackbar.make(mapView, "Switched to Offline Map (Forest Park)", Snackbar.LENGTH_SHORT).show();
 
         } catch (Exception ex) {
             ex.printStackTrace();
-            Toast.makeText(this, "Error creating mbtiles tile source: " + ex.getMessage(), Toast.LENGTH_LONG).show();
+            Snackbar.make(mapView, "Error creating mbtiles tile source: " + ex.getMessage(), Snackbar.LENGTH_LONG).show();
         }
     }
 
+    private void switchToGeopackageTest() {
+
+
+        // 1. Set a base map first (e.g., Mapnik)
+        switchToOnlineMapnik();
+
+        Log.d("MAIN","SWITCHING TO GEOPACKAGE TEST MAP (GeoPackage Overlay)");
+
+        // 2. Start the background task to load features
+        if (geopackageDb != null && geopackageDb.exists()) {
+            new LoadGeopackageFeaturesTask(this).execute(geopackageDb);
+        } else {
+            Snackbar.make(mapView, "GeoPackage file not found or not copied.", Snackbar.LENGTH_LONG).show();
+            Log.e("MAIN", "GeoPackage file not found or not copied: " + (geopackageDb != null ? geopackageDb.getAbsolutePath() : "null"));
+        }
+
+        // 3. Center the map on the data area
+        mapView.getController().setZoom(13.0);
+        mapView.getController().setCenter(new GeoPoint(45.523064, -122.676483));
+    }
 
     private void toggleMapSource() {
         int nextMapIndex = (currentMapSource.ordinal() + 1) % MapSource.values().length;
         currentMapSource = MapSource.values()[nextMapIndex];
         switchToCurrentMapSource();
         mapView.invalidate();
+        saveMapState();
     }
 
     private void requestLocationPermissions() {
@@ -296,7 +471,7 @@ public class MainActivity extends AppCompatActivity {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 enableLocation();
             } else {
-                Toast.makeText(this, "Location permission denied", Toast.LENGTH_SHORT).show();
+                Snackbar.make(mapView, "Location permission denied", Snackbar.LENGTH_SHORT).show();
             }
         }
     }
@@ -306,23 +481,28 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void centerMap() {
-        if (currentMapSource == MapSource.ONLINE_MAPNIK || currentMapSource == MapSource.ONLINE_USGS_TOPO) {
-            if (locationOverlay.getMyLocation() != null) {
-                mapController.animateTo(locationOverlay.getMyLocation());
-                locationOverlay.enableFollowLocation();
-            } else {
-                Toast.makeText(this, "Waiting for location...", Toast.LENGTH_SHORT).show();
+        if (locationOverlay.getMyLocation() != null) {
+            mapController.animateTo(locationOverlay.getMyLocation());
+            locationOverlay.enableFollowLocation();
+        } else {
+            Snackbar.make(mapView, "Waiting for location...", Snackbar.LENGTH_SHORT).show();
+            // Fallback to default behavior if location is not available
+            if (currentMapSource == MapSource.OFFLINE_PORTLAND) {
+                locationOverlay.disableFollowLocation();
+                GeoPoint portlandCenter = new GeoPoint(45.5231, -122.6765);
+                mapController.setCenter(portlandCenter);
+            } else if (currentMapSource == MapSource.OFFLINE_FOREST_PARK) {
+                locationOverlay.disableFollowLocation();
+                // You might want to center on a specific point in Forest Park
+                GeoPoint forestParkCenter = new GeoPoint(45.55, -122.75);
+                mapController.setCenter(forestParkCenter);
+            } else if (currentMapSource == MapSource.GEOPACKAGE_TEST) {
+                locationOverlay.disableFollowLocation();
+                mapView.getController().setZoom(13.0);
+                mapView.getController().setCenter(new GeoPoint(45.523064, -122.676483));
             }
-        } else if (currentMapSource == MapSource.OFFLINE_PORTLAND) {
-            locationOverlay.disableFollowLocation();
-            GeoPoint portlandCenter = new GeoPoint(45.5231, -122.6765);
-            mapController.setCenter(portlandCenter);
-        } else if (currentMapSource == MapSource.OFFLINE_FOREST_PARK) {
-            locationOverlay.disableFollowLocation();
-            // You might want to center on a specific point in Forest Park
-            GeoPoint forestParkCenter = new GeoPoint(45.55, -122.75);
-            mapController.setCenter(forestParkCenter);
         }
+        saveMapState();
     }
 
     private File copyAssetToInternalStorage(String assetPath, String fileName) {
@@ -359,5 +539,111 @@ public class MainActivity extends AppCompatActivity {
         super.onPause();
         mapView.onPause();
         locationOverlay.disableMyLocation();
+        saveMapState();
+    }
+
+    private void saveMapState() {
+        SharedPreferences prefs = getSharedPreferences("MapState", MODE_PRIVATE);
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.putFloat("latitude", (float) mapView.getMapCenter().getLatitude());
+        editor.putFloat("longitude", (float) mapView.getMapCenter().getLongitude());
+        editor.putFloat("zoomLevel", (float) mapView.getZoomLevelDouble());
+        editor.putString("mapSource", currentMapSource.name());
+        editor.apply();
+    }
+
+    private void restoreMapState() {
+        SharedPreferences prefs = getSharedPreferences("MapState", MODE_PRIVATE);
+        float latitude = prefs.getFloat("latitude", 45.5231f); // Default to Portland
+        float longitude = prefs.getFloat("longitude", -122.6765f);
+        float zoomLevel = prefs.getFloat("zoomLevel", 10f);
+        String mapSourceName = prefs.getString("mapSource", MapSource.OFFLINE_PORTLAND.name());
+        currentMapSource = MapSource.valueOf(mapSourceName);
+        mapController.setCenter(new GeoPoint(latitude, longitude));
+        mapController.setZoom(zoomLevel);
+    }
+
+    private void toggleGeopackageLayers() {
+        if (!geopackageFeatureOverlays.isEmpty()) {
+            if (geopackageLayersVisible) {
+                mapView.getOverlayManager().removeAll(geopackageFeatureOverlays);
+            } else {
+                mapView.getOverlayManager().addAll(geopackageFeatureOverlays);
+            }
+            geopackageLayersVisible = !geopackageLayersVisible;
+            mapView.invalidate();
+        }
+    }
+
+    private void flashGeopackageLayers(int flashCount, long flashDuration) {
+        if (geopackageFeatureOverlays.isEmpty()) {
+            return;
+        }
+
+        final Handler handler = new Handler(Looper.getMainLooper());
+        final Runnable flasher = new Runnable() {
+            private int count = 0;
+
+            @Override
+            public void run() {
+                if (count < flashCount * 2) {
+                    if (count % 2 == 0) {
+                        mapView.getOverlayManager().removeAll(geopackageFeatureOverlays);
+                    } else {
+                        mapView.getOverlayManager().addAll(geopackageFeatureOverlays);
+                    }
+                    mapView.invalidate();
+                    count++;
+                    handler.postDelayed(this, flashDuration / 2);
+                } else {
+                    // Restore original state
+                    if (geopackageLayersVisible) {
+                        mapView.getOverlayManager().addAll(geopackageFeatureOverlays);
+                    } else {
+                        mapView.getOverlayManager().removeAll(geopackageFeatureOverlays);
+                    }
+                    mapView.invalidate();
+                }
+            }
+        };
+        handler.post(flasher);
+    }
+
+
+    private class LoadGeopackageFeaturesTask extends AsyncTask<File, Void, List<Overlay>> {
+        private final Context mContext;
+
+        public LoadGeopackageFeaturesTask(Context context) {
+            mContext = context;
+        }
+
+        @Override
+        protected List<Overlay> doInBackground(File... files) {
+            return GeoPackageUtils.loadFeatures(mContext, files[0]);
+        }
+
+        @Override
+        protected void onPostExecute(List<Overlay> overlays) {
+            // Clear the old overlays from the map and the list
+            if (!geopackageFeatureOverlays.isEmpty()) {
+                mapView.getOverlays().removeAll(geopackageFeatureOverlays);
+                geopackageFeatureOverlays.clear();
+            }
+
+            if (overlays != null && !overlays.isEmpty()) {
+                // Add the new overlays to the list and the map
+                geopackageFeatureOverlays.addAll(overlays);
+                mapView.getOverlays().addAll(geopackageFeatureOverlays);
+                mapView.invalidate();
+                Snackbar.make(mapView, "Loaded " + geopackageFeatureOverlays.size() + " features.", Snackbar.LENGTH_SHORT).show();
+            } else {
+                Snackbar.make(mapView, "No features found or error occurred.", Snackbar.LENGTH_SHORT).show();
+            }
+        }
+    }
+
+    private static String stripExtension(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
     }
 }
