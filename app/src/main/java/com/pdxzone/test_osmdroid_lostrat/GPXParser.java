@@ -1,0 +1,132 @@
+
+package com.pdxzone.test_osmdroid_lostrat;
+
+import android.util.Log;
+import android.util.Xml;
+
+import org.osmdroid.util.GeoPoint;
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserException;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+public class GPXParser {
+
+    private static final String TAG = "GPXParser";
+    private static final String ns = null;
+
+    public static GpxTrack parse(InputStream in) throws XmlPullParserException, IOException {
+        Log.i(TAG, "Starting GPX parsing");
+        try {
+            XmlPullParser parser = Xml.newPullParser();
+            parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false);
+            parser.setInput(in, null);
+            parser.nextTag();
+            GpxTrack track = readFeed(parser);
+            Log.i(TAG, "Finished GPX parsing");
+            return track;
+        } finally {
+            in.close();
+        }
+    }
+
+    private static GpxTrack readFeed(XmlPullParser parser) throws XmlPullParserException, IOException {
+        List<GeoPoint> points = new ArrayList<>();
+        List<Double> elevations = new ArrayList<>();
+
+        parser.require(XmlPullParser.START_TAG, ns, "gpx");
+        while (parser.next() != XmlPullParser.END_TAG) {
+            if (parser.getEventType() != XmlPullParser.START_TAG) {
+                continue;
+            }
+            String name = parser.getName();
+            if (name.equals("trk")) {
+                Log.i(TAG, "Found trk tag");
+                while (parser.next() != XmlPullParser.END_TAG) {
+                    if (parser.getEventType() != XmlPullParser.START_TAG) {
+                        continue;
+                    }
+                    String trkName = parser.getName();
+                    if (trkName.equals("trkseg")) {
+                        Log.i(TAG, "Found trkseg tag");
+                        while (parser.next() != XmlPullParser.END_TAG) {
+                            if (parser.getEventType() != XmlPullParser.START_TAG) {
+                                continue;
+                            }
+                            String tagName = parser.getName();
+                            if (tagName.equals("trkpt")) {
+                                GeoPoint point = readTrkpt(parser, elevations);
+                                points.add(point);
+                            } else {
+                                skip(parser);
+                            }
+                        }
+                    } else {
+                        skip(parser);
+                    }
+                }
+            } else {
+                skip(parser);
+            }
+        }
+        return new GpxTrack(points, elevations);
+    }
+
+    private static GeoPoint readTrkpt(XmlPullParser parser, List<Double> elevations) throws XmlPullParserException, IOException {
+        parser.require(XmlPullParser.START_TAG, ns, "trkpt");
+        double lat = Double.parseDouble(parser.getAttributeValue(null, "lat"));
+        double lon = Double.parseDouble(parser.getAttributeValue(null, "lon"));
+        Log.i(TAG, "Found trkpt tag with lat: " + lat + ", lon: " + lon);
+        double alt = 0;
+        while (parser.next() != XmlPullParser.END_TAG) {
+            if (parser.getEventType() != XmlPullParser.START_TAG) {
+                continue;
+            }
+            String name = parser.getName();
+            if (name.equals("ele")) {
+                alt = readElevation(parser);
+                elevations.add(alt);
+            } else {
+                skip(parser);
+            }
+        }
+        return new GeoPoint(lat, lon, alt);
+    }
+
+    private static double readElevation(XmlPullParser parser) throws IOException, XmlPullParserException {
+        parser.require(XmlPullParser.START_TAG, ns, "ele");
+        double elevation = Double.parseDouble(readText(parser));
+        Log.i(TAG, "Found ele tag with elevation: " + elevation);
+        parser.require(XmlPullParser.END_TAG, ns, "ele");
+        return elevation;
+    }
+
+    private static String readText(XmlPullParser parser) throws IOException, XmlPullParserException {
+        String result = "";
+        if (parser.next() == XmlPullParser.TEXT) {
+            result = parser.getText();
+            parser.nextTag();
+        }
+        return result;
+    }
+
+    private static void skip(XmlPullParser parser) throws XmlPullParserException, IOException {
+        if (parser.getEventType() != XmlPullParser.START_TAG) {
+            throw new IllegalStateException();
+        }
+        int depth = 1;
+        while (depth > 0) {
+            switch (parser.next()) {
+                case XmlPullParser.END_TAG:
+                    depth--;
+                    break;
+                case XmlPullParser.START_TAG:
+                    depth++;
+                    break;
+            }
+        }
+    }
+}
