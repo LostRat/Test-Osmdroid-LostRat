@@ -40,8 +40,20 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
-    implementation("com.github.lostrat.osmdroid-lostrat:osmdroid-android:master-SNAPSHOT")
-    implementation("com.github.lostrat.osmdroid-lostrat:osmdroid-mapsforge:master-SNAPSHOT")
+
+    // these are the latest 7.0.1-lostrat versions from my mavenlocal
+//    implementation("com.github.lostrat:osmdroid-android:7.0.1-lostrat")
+//    implementation("com.github.lostrat:osmdroid-mapsforge:7.0.1-lostrat")
+//    implementation("com.github.lostrat:osmdroid-geopackage:7.0.1-lostrat")
+
+    // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:v7.0.0-lostrat")
+    // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:v7.0.0-lostrat")
+    // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:v7.0.0-lostrat")
+
+// these are the latest master-SNAPSHOT versions
+   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:master-SNAPSHOT")
+   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:master-SNAPSHOT")
+   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:master-SNAPSHOT")
 
     implementation ("org.mapsforge:mapsforge-core:0.25.0")
     implementation ("org.mapsforge:mapsforge-map:0.25.0")
@@ -50,5 +62,18 @@ dependencies {
 
     implementation ("org.mapsforge:mapsforge-map-android:0.25.0")
 
+//    implementation("mil.nga.geopackage:geopackage-android:6.7.4")
+    implementation("mil.nga.geopackage:geopackage-android:6.7.5")
+//    {
+////        // It's good practice to repeat the excludes here if you repeated them
+////        // in the osmdroid-geopackage module, for consistency and to ensure
+////        // only what you need is included.
+////        exclude group: 'com.google.android.gms'
+////        exclude group: 'com.google.maps.android'
+////        exclude group: 'com.android.support', module: 'support-v13'
+////
+////        // *** IMPORTANT: Make sure this exclude is REMOVED here too ***
+////        // exclude group: 'com.j256.ormlite'
+//    }
 
 }
