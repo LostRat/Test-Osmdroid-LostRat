@@ -195,18 +195,138 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void toggleGpxTrack() {
-        if (!gpxTracks.isEmpty()) {
-            boolean isVisible = false;
-            for (Polyline track : gpxTracks) {
-                isVisible = !track.isVisible(); // Toggle state
-                track.setVisible(isVisible);
-            }
+        if (gpxTracks.isEmpty()) {
+            Snackbar.make(mapView, "No GPX track loaded", Snackbar.LENGTH_SHORT).show();
+            return;
+        }
 
-            if (isVisible) {
-                ensureGpxVisible();
+        // Always draw the debug box when toggling
+        drawDebugBoundingBox();
+
+        // Check if GPX track is visible in viewport
+        boolean inViewport = isGpxTrackInViewport();
+        Log.d("MAIN", "toggleGpxTrack: inViewport=" + inViewport);
+
+        if (!inViewport) {
+            // Track not visible - center on it
+            java.util.List<GeoPoint> allPoints = new java.util.ArrayList<>();
+            for (Polyline track : gpxTracks) {
+                allPoints.addAll(track.getActualPoints());
+            }
+            
+            com.pdxzone.test_osmdroid_lostrat.util.BoundingBox box = 
+                com.pdxzone.test_osmdroid_lostrat.util.GPXBoundingBoxUtil.computeBoundingBox(allPoints);
+            
+            if (box != null) {
+                double centerLat = box.getCenterLatitude();
+                double centerLon = box.getCenterLongitude();
+                Log.d("MAIN", "toggleGpxTrack: centering on " + centerLat + ", " + centerLon);
+                
+                GeoPoint center = new GeoPoint(centerLat, centerLon);
+                
+                // Use setCenter (not animateTo) - this is what works!
+                mapController.setCenter(center);
+                locationOverlay.disableFollowLocation();
+                mapView.invalidate();
+                
+                Snackbar.make(mapView, "Centering on GPX Track", Snackbar.LENGTH_SHORT).show();
+            } else {
+                Log.e("MAIN", "toggleGpxTrack: box is NULL!");
+                Snackbar.make(mapView, "Error computing GPX bounds", Snackbar.LENGTH_SHORT).show();
+            }
+        } else {
+            // Track already visible - toggle visibility instead
+            boolean currentlyVisible = gpxTracks.get(0).isVisible();
+            for (Polyline track : gpxTracks) {
+                track.setVisible(!currentlyVisible);
             }
             mapView.invalidate();
+            Snackbar.make(mapView, currentlyVisible ? "GPX Track hidden" : "GPX Track shown", Snackbar.LENGTH_SHORT).show();
         }
+    }
+
+    private void drawDebugBoundingBox() {
+        java.util.List<GeoPoint> allPoints = new java.util.ArrayList<>();
+        for (Polyline track : gpxTracks) {
+            allPoints.addAll(track.getActualPoints());
+        }
+
+        com.pdxzone.test_osmdroid_lostrat.util.BoundingBox box = com.pdxzone.test_osmdroid_lostrat.util.GPXBoundingBoxUtil.computeBoundingBox(allPoints);
+
+        if (box != null) {
+            // Remove any existing debug box
+            List<Overlay> overlaysToRemove = new ArrayList<>();
+            for (Overlay o : mapView.getOverlays()) {
+                if (o instanceof org.osmdroid.views.overlay.Polygon && "GPX_BBOX".equals(((org.osmdroid.views.overlay.Polygon) o).getTitle())) {
+                    overlaysToRemove.add(o);
+                }
+            }
+            mapView.getOverlays().removeAll(overlaysToRemove);
+
+            org.osmdroid.views.overlay.Polygon rect = new org.osmdroid.views.overlay.Polygon();
+            List<GeoPoint> rectPoints = new ArrayList<>();
+            rectPoints.add(new GeoPoint(box.north, box.west)); // NW
+            rectPoints.add(new GeoPoint(box.north, box.east)); // NE
+            rectPoints.add(new GeoPoint(box.south, box.east)); // SE
+            rectPoints.add(new GeoPoint(box.south, box.west)); // SW
+            rect.setPoints(rectPoints);
+
+            rect.setFillColor(0x00FF0000); // transparent fill
+            rect.setStrokeColor(0xFFFF0000); // solid red
+            rect.setStrokeWidth(5f);
+            rect.setTitle("GPX_BBOX");
+
+            mapView.getOverlays().add(rect);
+            mapView.invalidate();
+            Log.d("MAIN", "Drawn debug BBOX: N=" + box.north + " S=" + box.south + " E=" + box.east + " W=" + box.west);
+        }
+    }
+
+    private boolean isGpxTrackInViewport() {
+        // Check if gpxTracks is empty
+        if (gpxTracks.isEmpty()) {
+            return false;
+        }
+
+        // Collect all points from all track polylines
+        java.util.List<GeoPoint> allPoints = new java.util.ArrayList<>();
+        for (Polyline track : gpxTracks) {
+            allPoints.addAll(track.getActualPoints());
+        }
+
+        if (allPoints.isEmpty()) {
+            return false;
+        }
+
+        // Calculate track bounding box using new utility
+        com.pdxzone.test_osmdroid_lostrat.util.BoundingBox trackBounds = com.pdxzone.test_osmdroid_lostrat.util.GPXBoundingBoxUtil.computeBoundingBox(allPoints);
+        
+        // Get current map viewport bounding box
+        BoundingBox mapBounds = mapView.getBoundingBox();
+
+        // Check for overlap manually since we have different BoundingBox classes
+        // Map bounds
+        double mapN = mapBounds.getLatNorth();
+        double mapS = mapBounds.getLatSouth();
+        double mapE = mapBounds.getLonEast();
+        double mapW = mapBounds.getLonWest();
+
+        // Track bounds
+        double trackN = trackBounds.north;
+        double trackS = trackBounds.south;
+        double trackE = trackBounds.east;
+        double trackW = trackBounds.west;
+
+        // Simple AABB overlap check
+        // If one rectangle is to the left of the other, or above the other, they don't overlap.
+        // Assuming no dateline wrapping issues for this simple check for now (though osmdroid handles it usually)
+        
+        boolean overlaps = (mapW < trackE && mapE > trackW && mapS < trackN && mapN > trackS);
+        
+        Log.d("MAIN", "isGpxTrackInViewport: " + overlaps + " (Map: " + mapN + "," + mapS + "," + mapE + "," + mapW + 
+              " Track: " + trackN + "," + trackS + "," + trackE + "," + trackW + ")");
+        
+        return overlaps;
     }
 
     private void ensureGpxVisible() {
@@ -222,10 +342,70 @@ public class MainActivity extends AppCompatActivity {
             BoundingBox mapBounds = mapView.getBoundingBox();
 
             if (!mapBounds.overlaps(trackBounds, 0.0)) {
-                mapController.animateTo(trackBounds.getCenter());
+                // Animate to the center of the track at a sensible zoom level
+                GeoPoint center = trackBounds.getCenterWithDateLine();
+                Log.d("MAIN", "Animating to GPX center: " + center + ", zoom: 14");
+                mapView.getController().animateTo(center, 14.0, 500L);
                 Snackbar.make(mapView, "Panning to GPX Track", Snackbar.LENGTH_SHORT).show();
             }
         }
+    }
+
+    private void centerOnGpxTrack() {
+        Log.d("MAIN", "centerOnGpxTrack called");
+        if (gpxTracks.isEmpty()) {
+            Snackbar.make(mapView, "No GPX track loaded", Snackbar.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Ensure visible
+        boolean changed = false;
+        for (Polyline track : gpxTracks) {
+            if (!track.isVisible()) {
+                track.setVisible(true);
+                changed = true;
+            }
+        }
+        if (changed) {
+            mapView.invalidate();
+        }
+
+        java.util.List<GeoPoint> allPoints = new java.util.ArrayList<>();
+        for (Polyline track : gpxTracks) {
+            allPoints.addAll(track.getActualPoints());
+        }
+
+        if (!allPoints.isEmpty()) {
+            BoundingBox trackBounds = BoundingBox.fromGeoPoints(allPoints);
+            GeoPoint center = trackBounds.getCenterWithDateLine();
+            
+            Log.d("MAIN", "centerOnGpxTrack - centering on: " + center + " (from " + allPoints.size() + " points)");
+            Log.d("MAIN", "centerOnGpxTrack - current map center: " + mapView.getMapCenter());
+
+            mapController.animateTo(center);
+            locationOverlay.disableFollowLocation();
+            
+            String message = changed ? "GPX Track enabled and centered" : "Centering on GPX Track";
+            Snackbar.make(mapView, message, Snackbar.LENGTH_SHORT).show();
+        } else {
+            Log.e("MAIN", "centerOnGpxTrack - no points found!");
+        }
+    }
+
+    private GeoPoint getGpxTrackCentroid() {
+        // Collect all points from all track polylines
+        java.util.List<GeoPoint> allPoints = new java.util.ArrayList<>();
+        for (Polyline track : gpxTracks) {
+            allPoints.addAll(track.getActualPoints());
+        }
+
+        // Calculate bounding box from points
+        BoundingBox trackBounds = BoundingBox.fromGeoPoints(allPoints);
+        
+        // Return center point of bounding box
+        GeoPoint centroid = trackBounds.getCenterWithDateLine();
+        Log.d("MAIN", "getGpxTrackCentroid: " + centroid + " (from " + allPoints.size() + " points)");
+        return centroid;
     }
 
     private void cycleGpxColorStyle() {
@@ -246,7 +426,10 @@ public class MainActivity extends AppCompatActivity {
             InputStream inputStream = getAssets().open("tracks/track_20180616_060103_play_FP_.gpx");
             GpxTrack gpxTrackData = GPXParser.parse(inputStream);
 
+            Log.i("MAIN", "Parsed GPX: " + gpxTrackData.points.size() + " points, " + gpxTrackData.elevations.size() + " elevations");
+
             if (gpxTrackData.points.size() < 2) {
+                Snackbar.make(mapView, "GPX file is empty or has too few points", Snackbar.LENGTH_SHORT).show();
                 return;
             }
 
@@ -273,7 +456,14 @@ public class MainActivity extends AppCompatActivity {
                 Polyline segment = new Polyline();
                 segment.addPoint(gpxTrackData.points.get(i));
                 segment.addPoint(gpxTrackData.points.get(i + 1));
-                int color = getColorForElevation(gpxTrackData.elevations.get(i), minEle, maxEle);
+                
+                // Safely get elevation
+                double elevation = 0;
+                if (i < gpxTrackData.elevations.size()) {
+                    elevation = gpxTrackData.elevations.get(i);
+                }
+                
+                int color = getColorForElevation(elevation, minEle, maxEle);
                 segment.setColor(color);
                 segment.setWidth(18f);
                 mapView.getOverlays().add(segment);
@@ -282,9 +472,10 @@ public class MainActivity extends AppCompatActivity {
 
             mapView.invalidate();
             ensureGpxVisible();
-        } catch (IOException | XmlPullParserException e) {
+        } catch (Exception e) {
             e.printStackTrace();
-            Snackbar.make(mapView, "Error reading or parsing GPX file", Snackbar.LENGTH_SHORT).show();
+            Log.e("MAIN", "Error drawing GPX track", e);
+            Snackbar.make(mapView, "Error reading or parsing GPX file: " + e.getMessage(), Snackbar.LENGTH_LONG).show();
         }
     }
 
