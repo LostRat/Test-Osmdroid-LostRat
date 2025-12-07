@@ -1,6 +1,6 @@
 pluginManagement {
     repositories {
-//        mavenLocal()
+        mavenLocal()
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -15,10 +15,10 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-//        mavenLocal()
+        mavenLocal()
         google()
         mavenCentral()
-        maven { url = uri("https://jitpack.io") }
+//        maven { url = uri("https://jitpack.io") }
     }
 }
 

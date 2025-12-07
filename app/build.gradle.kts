@@ -49,11 +49,14 @@ dependencies {
     // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:v7.0.0-lostrat")
     // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:v7.0.0-lostrat")
     // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:v7.0.0-lostrat")
+    implementation("com.github.lostrat:osmdroid-android:7.0.1-lostrat-SNAPSHOT")
+    implementation("com.github.lostrat:osmdroid-mapsforge:7.0.1-lostrat-SNAPSHOT")
+    implementation("com.github.lostrat:osmdroid-geopackage:7.0.1-lostrat-SNAPSHOT")
 
 // these are the latest master-SNAPSHOT versions
-   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:master-SNAPSHOT")
-   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:master-SNAPSHOT")
-   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:master-SNAPSHOT")
+//   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:master-SNAPSHOT")
+//   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:master-SNAPSHOT")
+//   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:master-SNAPSHOT")
 
     implementation ("org.mapsforge:mapsforge-core:0.25.0")
     implementation ("org.mapsforge:mapsforge-map:0.25.0")
