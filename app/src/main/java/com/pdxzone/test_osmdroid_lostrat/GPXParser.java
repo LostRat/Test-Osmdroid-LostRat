@@ -77,29 +77,45 @@ public class GPXParser {
 
     private static GeoPoint readTrkpt(XmlPullParser parser, List<Double> elevations) throws XmlPullParserException, IOException {
         parser.require(XmlPullParser.START_TAG, ns, "trkpt");
-        double lat = Double.parseDouble(parser.getAttributeValue(null, "lat"));
-        double lon = Double.parseDouble(parser.getAttributeValue(null, "lon"));
-        Log.i(TAG, "Found trkpt tag with lat: " + lat + ", lon: " + lon);
+        double lat = 0;
+        double lon = 0;
+        try {
+            lat = Double.parseDouble(parser.getAttributeValue(null, "lat"));
+            lon = Double.parseDouble(parser.getAttributeValue(null, "lon"));
+        } catch (NumberFormatException e) {
+            Log.e(TAG, "Invalid lat/lon format", e);
+        }
+
         double alt = 0;
+        boolean eleFound = false;
+
         while (parser.next() != XmlPullParser.END_TAG) {
             if (parser.getEventType() != XmlPullParser.START_TAG) {
                 continue;
             }
             String name = parser.getName();
             if (name.equals("ele")) {
-                alt = readElevation(parser);
-                elevations.add(alt);
+                try {
+                    alt = readElevation(parser);
+                    eleFound = true;
+                } catch (NumberFormatException e) {
+                    Log.e(TAG, "Invalid elevation format", e);
+                }
             } else {
                 skip(parser);
             }
         }
+        
+        // Always add elevation to keep lists in sync
+        elevations.add(alt);
+        
         return new GeoPoint(lat, lon, alt);
     }
 
     private static double readElevation(XmlPullParser parser) throws IOException, XmlPullParserException {
         parser.require(XmlPullParser.START_TAG, ns, "ele");
         double elevation = Double.parseDouble(readText(parser));
-        Log.i(TAG, "Found ele tag with elevation: " + elevation);
+//        Log.i(TAG, "Found ele tag with elevation: " + elevation);
         parser.require(XmlPullParser.END_TAG, ns, "ele");
         return elevation;
     }
