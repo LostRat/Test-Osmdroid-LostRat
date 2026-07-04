@@ -63,6 +63,7 @@ import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.CopyrightOverlay;
 import org.osmdroid.views.overlay.Overlay;
 import org.osmdroid.views.overlay.Polyline;
+import org.osmdroid.views.overlay.gestures.OneFingerZoomOverlay;
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider;
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay;
 import org.osmdroid.util.BoundingBox;
@@ -147,8 +148,9 @@ public class MainActivity extends AppCompatActivity {
         mapController = mapView.getController();
 
         mapView.setTilesScaledToDpi(true);
-        mapView.setMultiTouchControls(true);
         mapView.getZoomController().setVisibility(CustomZoomButtonsController.Visibility.ALWAYS);
+        mapView.getOverlays().add(new OneFingerZoomOverlay());
+        mapView.setMultiTouchControls(true);
         mapView.setZoomLevel(16D);
 
         locationOverlay = new MyLocationNewOverlay(new GpsMyLocationProvider(this), mapView);
