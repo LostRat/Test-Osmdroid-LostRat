@@ -48,10 +48,14 @@ app/src/main/java/com/pdxzone/test_osmdroid_lostrat/
 ├── GpxTrack.java              # GPX track data model
 ├── GeoPackageUtils.java       # GeoPackage utilities
 ├── DisplayScalingUtils.java   # Screen density scaling
+├── mapsforge/
+│   └── MapsForgeTileCacheHelper.java  # MapsForge disk tile cache (see docs/mapsforge-tile-cache.md)
 └── util/
     ├── BoundingBox.java       # Geographic bounding box
     └── GPXBoundingBoxUtil.java # GPX bounds computation
 ```
+
+See also [docs/mapsforge-tile-cache.md](docs/mapsforge-tile-cache.md) for the offline MapsForge rendered-tile caching scheme.
 
 ## License
 

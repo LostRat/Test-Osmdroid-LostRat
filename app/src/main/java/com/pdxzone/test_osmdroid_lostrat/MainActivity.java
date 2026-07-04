@@ -42,7 +42,8 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
-import org.mapsforge.map.android.graphics.AndroidGraphicFactory;
+import com.pdxzone.test_osmdroid_lostrat.mapsforge.MapsForgeTileCacheHelper;
+
 import org.mapsforge.map.android.rendertheme.AssetsRenderTheme;
 import org.mapsforge.map.rendertheme.XmlRenderTheme;
 import org.osmdroid.api.IMapController;
@@ -69,8 +70,6 @@ import org.osmdroid.mapsforge.MapsForgeTileSource;
 import org.osmdroid.mapsforge.MapsForgeTileProvider;
 import org.osmdroid.tileprovider.util.SimpleRegisterReceiver;
 
-
-import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -119,7 +118,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        AndroidGraphicFactory.createInstance(this.getApplication());
+        // Initializes MapsForge graphics + osmdroid DisplayDensityManager (required before MapsForgeTileSource).
+        MapsForgeTileSource.createInstance(this.getApplication());
 
         // Handle edge-to-edge display
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content), (v, insets) -> {
@@ -565,6 +565,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void switchToOnlineMapnik() {
         Log.d("MAIN","SWITCHING TO ONLINE MAPNIK");
+        disposeMapsForgeResources();
         minZoom = 2;
         maxZoom = 14;
         mapView.setTileProvider(new MapTileProviderBasic(getApplicationContext(), TileSourceFactory.MAPNIK));
@@ -578,7 +579,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void switchToOnlineUsgsTopo() {
      Log.d("MAIN","SWITCHING TO ONLINE USGS TOPO");
-
+        disposeMapsForgeResources();
         minZoom = 2;
         maxZoom = 14;
         mapView.setTileProvider(new MapTileProviderBasic(getApplicationContext(), TileSourceFactory.USGS_TOPO));
@@ -594,22 +595,24 @@ public class MainActivity extends AppCompatActivity {
         minZoom = 10;
         maxZoom = 18;
 
-        float gridScaleFactor = DisplayScalingUtils.getLineScaleFactor(this, 0.6f);
-
         try {
-            Log.d("MAIN","SWITCHING TO OFFLINE PORTLAND MAP (MapsForge)");
+            Log.d("MAIN", "SWITCHING TO OFFLINE PORTLAND MAP (MapsForge)");
 
-            XmlRenderTheme theme = new AssetsRenderTheme(getApplicationContext().getAssets(), "themes/", "default-path.xml");
-            fromFiles = MapsForgeTileSource.createFromFiles(new File[]{portlandMap}, theme, "default-path.xml");
+            // Release prior MapsForge map-database handles before opening a new source.
+            disposeMapsForgeResources();
 
-            fromFiles.setUserScaleFactor(gridScaleFactor);
+            // Render theme file under assets/themes/. Theme name is part of the disk cache key — see
+            // docs/mapsforge-tile-cache.md and MapsForgeTileCacheHelper.
+            final String themeName = "default-path";
+            XmlRenderTheme theme = new AssetsRenderTheme(
+                    getApplicationContext().getAssets(), "themes/", "default-path.xml");
 
-
-            forge = new MapsForgeTileProvider(
-                    new SimpleRegisterReceiver(this),
-                    fromFiles, null);
+            fromFiles = MapsForgeTileCacheHelper.createTileSource(
+                    this, new File[]{portlandMap}, theme, themeName);
+            forge = MapsForgeTileCacheHelper.createTileProvider(this, fromFiles);
 
             mapView.setTileProvider(forge);
+            MapsForgeTileCacheHelper.finalizeProviderSwitch(mapView);
 
             if (fromFiles.getBoundsOsmdroid() != null && !fromFiles.getBoundsOsmdroid().contains(mapView.getMapCenter())) {
                 mapController.setCenter(fromFiles.getBoundsOsmdroid().getCenterWithDateLine());
@@ -628,9 +631,20 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * Closes MapsForge map readers and detaches the forge tile provider.
+     * Call when leaving MapsForge mode or in {@link #onDestroy()}.
+     */
+    private void disposeMapsForgeResources() {
+        MapsForgeTileCacheHelper.dispose(fromFiles, forge);
+        fromFiles = null;
+        forge = null;
+    }
+
     private void switchToOfflineForestParkMap() {
         try {
             Log.d("MAIN","SWITCHING TO OFFLINE FOREST PARK MAP (MBTiles)");
+            disposeMapsForgeResources();
 
             mapView.getTileProvider().clearTileCache();
 
@@ -825,6 +839,12 @@ public class MainActivity extends AppCompatActivity {
         mapView.onPause();
         locationOverlay.disableMyLocation();
         saveMapState();
+    }
+
+    @Override
+    protected void onDestroy() {
+        disposeMapsForgeResources();
+        super.onDestroy();
     }
 
     private void saveMapState() {

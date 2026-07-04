@@ -4,12 +4,12 @@ plugins {
 
 android {
     namespace = "com.pdxzone.test_osmdroid_lostrat"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.pdxzone.test_osmdroid_lostrat"
-        minSdk = 23
-        targetSdk = 36
+        minSdk = 24
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
@@ -42,28 +42,34 @@ dependencies {
     androidTestImplementation(libs.espresso.core)
 
     // these are the latest 7.0.1-lostrat versions from my mavenlocal
-//    implementation("com.github.lostrat:osmdroid-android:7.0.1-lostrat")
-//    implementation("com.github.lostrat:osmdroid-mapsforge:7.0.1-lostrat")
-//    implementation("com.github.lostrat:osmdroid-geopackage:7.0.1-lostrat")
+    implementation("com.github.lostrat:osmdroid-android:7.0.1-lostrat")
+    implementation("com.github.lostrat:osmdroid-mapsforge:7.0.1-lostrat")
+    implementation("com.github.lostrat:osmdroid-geopackage:7.0.1-lostrat")
 
     // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:v7.0.0-lostrat")
     // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:v7.0.0-lostrat")
     // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:v7.0.0-lostrat")
-    implementation("com.github.lostrat:osmdroid-android:7.0.1-lostrat-SNAPSHOT")
-    implementation("com.github.lostrat:osmdroid-mapsforge:7.0.1-lostrat-SNAPSHOT")
-    implementation("com.github.lostrat:osmdroid-geopackage:7.0.1-lostrat-SNAPSHOT")
+//    implementation("com.github.lostrat:osmdroid-android:7.0.2-lostrat-SNAPSHOT")
+//    implementation("com.github.lostrat:osmdroid-mapsforge:7.0.2-lostrat-SNAPSHOT")
+//    implementation("com.github.lostrat:osmdroid-geopackage:7.0.2-lostrat-SNAPSHOT")
 
 // these are the latest master-SNAPSHOT versions
 //   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:master-SNAPSHOT")
 //   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:master-SNAPSHOT")
 //   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:master-SNAPSHOT")
 
-    implementation ("org.mapsforge:mapsforge-core:0.25.0")
-    implementation ("org.mapsforge:mapsforge-map:0.25.0")
-    implementation ("org.mapsforge:mapsforge-map-reader:0.25.0")
-    implementation ("org.mapsforge:mapsforge-themes:0.25.0")
+//    implementation ("org.mapsforge:mapsforge-core:0.25.0")
+//    implementation ("org.mapsforge:mapsforge-map:0.25.0")
+//    implementation ("org.mapsforge:mapsforge-map-reader:0.25.0")
+//    implementation ("org.mapsforge:mapsforge-themes:0.25.0")
+//
+//    implementation ("org.mapsforge:mapsforge-map-android:0.25.0")
 
-    implementation ("org.mapsforge:mapsforge-map-android:0.25.0")
+    implementation("com.github.mapsforge.mapsforge:mapsforge-core:0.28.0")
+    implementation("com.github.mapsforge.mapsforge:mapsforge-map:0.28.0")
+    implementation("com.github.mapsforge.mapsforge:mapsforge-map-reader:0.28.0")
+    implementation("com.github.mapsforge.mapsforge:mapsforge-themes:0.28.0")
+    implementation("com.github.mapsforge.mapsforge:mapsforge-map-android:0.28.0")
 
 //    implementation("mil.nga.geopackage:geopackage-android:6.7.4")
     implementation("mil.nga.geopackage:geopackage-android:6.7.5")
