@@ -26,6 +26,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".gpxreplay.TrackReplayActivity"
+            android:label="@string/replay_title"
+            android:parentActivityName=".MainActivity" />
     </application>
 
 </manifest>

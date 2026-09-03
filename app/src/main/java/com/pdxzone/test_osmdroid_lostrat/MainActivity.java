@@ -21,6 +21,7 @@ package com.pdxzone.test_osmdroid_lostrat;
 
 import android.Manifest;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.AssetManager;
@@ -43,6 +44,7 @@ import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import com.pdxzone.test_osmdroid_lostrat.mapsforge.MapsForgeTileCacheHelper;
+import com.pdxzone.test_osmdroid_lostrat.gpxreplay.TrackReplayActivity;
 
 import org.mapsforge.map.android.rendertheme.AssetsRenderTheme;
 import org.mapsforge.map.rendertheme.XmlRenderTheme;
@@ -208,6 +210,11 @@ public class MainActivity extends AppCompatActivity {
         fabToggleGeopackage.setOnLongClickListener(v -> {
             flashGeopackageLayers(5, 200);
             return true;
+        });
+
+        FloatingActionButton fabReplay = findViewById(R.id.fab_replay);
+        fabReplay.setOnClickListener(v -> {
+            startActivity(new Intent(MainActivity.this, TrackReplayActivity.class));
         });
 
         drawGpxTrack();

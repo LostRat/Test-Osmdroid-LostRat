@@ -1,3 +1,23 @@
 <resources>
     <string name="app_name">Test-Osmdroid-LostRat</string>
+
+    <string-array name="speed_multiplier_values">
+        <item>0.5x</item>
+        <item>1.0x</item>
+        <item>2.0x</item>
+        <item>5.0x</item>
+        <item>10.0x</item>
+    </string-array>
+
+    <!-- GPX replay screen (gpxreplay package, see docs/gpx-replay.md) -->
+    <string name="replay_title">GPX Replay</string>
+    <string name="replay_back">Back</string>
+    <string name="replay_play">Play</string>
+    <string name="replay_pause">Pause</string>
+    <string name="replay_stop">Stop</string>
+    <string name="replay_follow">Follow</string>
+    <string name="replay_speed">Replay speed</string>
+    <string name="replay_loading">Loading track…</string>
+    <string name="replay_load_failed">Could not load GPX: %1$s</string>
+    <string name="replay_finished">Replay finished</string>
 </resources>
