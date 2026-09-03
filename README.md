@@ -31,6 +31,49 @@ This is a standard Android project built with Gradle.
 ./gradlew test
 ```
 
+### Getting the osmdroid-lostrat library
+
+The app depends on the fork's three modules (`osmdroid-android`, `osmdroid-mapsforge`,
+`osmdroid-geopackage`). `settings.gradle.kts` already lists both places they can come from,
+`mavenLocal()` and JitPack, so switching is a matter of which lines are active in
+`app/build.gradle.kts`.
+
+**Option A: JitPack (no local build).** Use a fork tag. JitPack builds it from GitHub on first request.
+
+```kotlin
+implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:v7.0.1-lostrat")
+implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:v7.0.1-lostrat")
+implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:v7.0.1-lostrat")
+```
+
+JitPack serves tags, commit hashes and `master-SNAPSHOT` only. See the
+[fork README](https://github.com/LostRat/osmdroid-lostrat#using-the-fork-in-your-app) for the details.
+
+**Option B: Maven Local (unreleased fork changes).** This is what the checked-in `app/build.gradle.kts`
+uses while a fork release is being prepared. Build the fork once and it publishes into the Maven
+repository on your own machine:
+
+```bash
+cd /path/to/osmdroid-lostrat
+./gradlew clean build publishToMavenLocal
+```
+
+```kotlin
+// group is the plain com.github.lostrat, version is pom.version from the fork's gradle.properties
+implementation("com.github.lostrat:osmdroid-android:7.0.2-lostrat-SNAPSHOT")
+implementation("com.github.lostrat:osmdroid-mapsforge:7.0.2-lostrat-SNAPSHOT")
+implementation("com.github.lostrat:osmdroid-geopackage:7.0.2-lostrat-SNAPSHOT")
+```
+
+Maven Local is just a folder: `~/.m2/repository` (on Windows `C:\Users\<you>\.m2\repository`).
+After publishing you should find
+`com/github/lostrat/osmdroid-android/7.0.2-lostrat-SNAPSHOT/osmdroid-android-7.0.2-lostrat-SNAPSHOT.aar`
+in there. If Gradle reports "Could not find com.github.lostrat:...", that file is missing or the
+version string differs from the fork's `pom.version`. Note the two group ids are different on
+purpose: JitPack prefixes the GitHub owner and repo, Maven Local uses the fork's own `pom.groupId`.
+Gradle's own explanation of `mavenLocal()` is in
+[Declaring repositories](https://docs.gradle.org/current/userguide/declaring_repositories_basics.html).
+
 ## Dependencies
 
 | Library | Purpose |
@@ -48,6 +91,14 @@ app/src/main/java/com/pdxzone/test_osmdroid_lostrat/
 ├── GpxTrack.java              # GPX track data model
 ├── GeoPackageUtils.java       # GeoPackage utilities
 ├── DisplayScalingUtils.java   # Screen density scaling
+├── gpxreplay/                 # GPX track replay on the map (see docs/gpx-replay.md)
+│   ├── TrackPoint.java        # One timed fix
+│   ├── ReplayTrack.java       # Sorted track, interpolated positionAt(t)
+│   ├── GpxTrackReader.java    # <trkpt> parser
+│   ├── ReplayEngine.java      # Timeline: play/pause/seek/speed, pure Java
+│   ├── ReplayPlayer.java      # Main-thread ticker for the engine
+│   ├── TrackReplayOverlays.java  # Polylines + marker on the MapView
+│   └── TrackReplayActivity.java  # Reference screen with toolbar and transport controls
 ├── mapsforge/
 │   └── MapsForgeTileCacheHelper.java  # MapsForge disk tile cache (see docs/mapsforge-tile-cache.md)
 └── util/
@@ -56,6 +107,8 @@ app/src/main/java/com/pdxzone/test_osmdroid_lostrat/
 ```
 
 See also [docs/mapsforge-tile-cache.md](docs/mapsforge-tile-cache.md) for the offline MapsForge rendered-tile caching scheme.
+
+See [docs/gpx-replay.md](docs/gpx-replay.md) for the GPX replay module, written to be copied into other osmdroid-lostrat apps.
 
 Reference code and notes that are **not** compiled or maintained live under [reference/](reference/); see its README before reusing anything from it.
 
