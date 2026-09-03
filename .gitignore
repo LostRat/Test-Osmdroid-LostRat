@@ -71,3 +71,8 @@ Thumbs.db
 .jqwik-database
 .kiro/
 .vscode/
+
+# Per-user AI assistant instructions and editor settings; each contributor keeps their own
+CLAUDE.md
+GEMINI.md
+.editorconfig
