@@ -57,6 +57,8 @@ app/src/main/java/com/pdxzone/test_osmdroid_lostrat/
 
 See also [docs/mapsforge-tile-cache.md](docs/mapsforge-tile-cache.md) for the offline MapsForge rendered-tile caching scheme.
 
+Reference code and notes that are **not** compiled or maintained live under [reference/](reference/); see its README before reusing anything from it.
+
 ## License
 
 This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENSE) file for details.

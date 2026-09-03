@@ -63,3 +63,11 @@ captures/
 # OS-specific files
 .DS_Store
 Thumbs.db
+
+# Local-only reference material (diffs, bug reports, backups). Tracked reference code lives in reference/ itself.
+/reference/local/
+
+# Test runner state and editor/tool folders
+.jqwik-database
+.kiro/
+.vscode/
