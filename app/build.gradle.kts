@@ -48,8 +48,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("net.jqwik:jqwik:1.10.1")
-    testImplementation("org.junit.vintage:junit-vintage-engine:6.1.1")
-    testImplementation("org.junit.platform:junit-platform-launcher:6.1.1")
+    testImplementation("org.junit.vintage:junit-vintage-engine:6.1.3")
+    testImplementation("org.junit.platform:junit-platform-launcher:6.1.3")
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
 
