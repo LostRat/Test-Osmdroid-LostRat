@@ -603,8 +603,8 @@ public class MainActivity extends AppCompatActivity {
             // Release prior MapsForge map-database handles before opening a new source.
             disposeMapsForgeResources();
 
-            // Render theme file under assets/themes/. Theme name is part of the disk cache key — see
-            // docs/mapsforge-tile-cache.md and MapsForgeTileCacheHelper.
+            // Render theme file under assets/themes/. Theme name is part of the tile cache key built by
+            // MapsForgeTileCacheKeys (osmdroid-lostrat 7.0.2+); see docs/mapsforge-tile-cache.md.
             final String themeName = "default-path";
             XmlRenderTheme theme = new AssetsRenderTheme(
                     getApplicationContext().getAssets(), "themes/", "default-path.xml");

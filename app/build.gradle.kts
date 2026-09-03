@@ -53,17 +53,20 @@ dependencies {
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
 
-    // these are the latest 7.0.1-lostrat versions from my mavenlocal
-    implementation("com.github.lostrat:osmdroid-android:7.0.1-lostrat")
-    implementation("com.github.lostrat:osmdroid-mapsforge:7.0.1-lostrat")
-    implementation("com.github.lostrat:osmdroid-geopackage:7.0.1-lostrat")
+    // 7.0.2-lostrat-SNAPSHOT from mavenlocal (adds MapsForgeTileCacheKeys and the
+    // MapsForgeTileProvider cache reader/writer pairing fix, 2026-08-01)
+    implementation("com.github.lostrat:osmdroid-android:7.0.2-lostrat-SNAPSHOT")
+    implementation("com.github.lostrat:osmdroid-mapsforge:7.0.2-lostrat-SNAPSHOT")
+    implementation("com.github.lostrat:osmdroid-geopackage:7.0.2-lostrat-SNAPSHOT")
+
+    // previous tagged release from mavenlocal
+    // implementation("com.github.lostrat:osmdroid-android:7.0.1-lostrat")
+    // implementation("com.github.lostrat:osmdroid-mapsforge:7.0.1-lostrat")
+    // implementation("com.github.lostrat:osmdroid-geopackage:7.0.1-lostrat")
 
     // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:v7.0.0-lostrat")
     // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:v7.0.0-lostrat")
     // implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:v7.0.0-lostrat")
-//    implementation("com.github.lostrat:osmdroid-android:7.0.2-lostrat-SNAPSHOT")
-//    implementation("com.github.lostrat:osmdroid-mapsforge:7.0.2-lostrat-SNAPSHOT")
-//    implementation("com.github.lostrat:osmdroid-geopackage:7.0.2-lostrat-SNAPSHOT")
 
 // these are the latest master-SNAPSHOT versions
 //   implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:master-SNAPSHOT")
