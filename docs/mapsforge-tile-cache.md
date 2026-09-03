@@ -2,7 +2,7 @@
 
 This app uses **osmdroid-lostrat** (`osmdroid-mapsforge`) to render offline `.map` files. MapsForge rendering is CPU-heavy; caching rendered PNG tiles on disk makes returning to the map feel instant instead of re-drawing every tile.
 
-**Updated 2026-09-03.** The app now depends on `osmdroid-lostrat 7.0.2-lostrat-SNAPSHOT`, which fixes the caching problem inside the library. The app-side workaround that this document used to describe has been removed.
+**Updated 2026-09-03.** The app now depends on the tagged `osmdroid-lostrat v7.0.2-lostrat` release from JitPack, which fixes the caching problem inside the library. The app-side workaround that this document used to describe has been removed.
 
 ## History: the problem in 7.0.1 and earlier
 

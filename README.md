@@ -2,6 +2,9 @@
 
 An Android test application for the [LostRat/osmdroid-lostrat](https://github.com/LostRat/osmdroid-lostrat) fork of [osmdroid](https://github.com/osmdroid/osmdroid).
 
+This is a standalone, clone-and-run sample app. It does not publish a library or provide an
+artifact for other apps to import.
+
 ## Purpose
 
 This application serves as a **testbed for exploring and validating osmdroid functionality**, including:
@@ -33,46 +36,18 @@ This is a standard Android project built with Gradle.
 
 ### Getting the osmdroid-lostrat library
 
-The app depends on the fork's three modules (`osmdroid-android`, `osmdroid-mapsforge`,
-`osmdroid-geopackage`). `settings.gradle.kts` already lists both places they can come from,
-`mavenLocal()` and JitPack, so switching is a matter of which lines are active in
-`app/build.gradle.kts`.
-
-**Option A: JitPack (no local build).** Use a fork tag. JitPack builds it from GitHub on first request.
+The app depends on the fork's three modules (`osmdroid-android`, `osmdroid-mapsforge`, and
+`osmdroid-geopackage`) through JitPack. The checked-in build pins a release tag, so cloning this
+repository does not require a local checkout or Maven Local build of the fork.
 
 ```kotlin
-implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:v7.0.1-lostrat")
-implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:v7.0.1-lostrat")
-implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:v7.0.1-lostrat")
+implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-android:v7.0.2-lostrat")
+implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-mapsforge:v7.0.2-lostrat")
+implementation("com.github.LostRat.osmdroid-lostrat:osmdroid-geopackage:v7.0.2-lostrat")
 ```
 
 JitPack serves tags, commit hashes and `master-SNAPSHOT` only. See the
 [fork README](https://github.com/LostRat/osmdroid-lostrat#using-the-fork-in-your-app) for the details.
-
-**Option B: Maven Local (unreleased fork changes).** This is what the checked-in `app/build.gradle.kts`
-uses while a fork release is being prepared. Build the fork once and it publishes into the Maven
-repository on your own machine:
-
-```bash
-cd /path/to/osmdroid-lostrat
-./gradlew clean build publishToMavenLocal
-```
-
-```kotlin
-// group is the plain com.github.lostrat, version is pom.version from the fork's gradle.properties
-implementation("com.github.lostrat:osmdroid-android:7.0.2-lostrat-SNAPSHOT")
-implementation("com.github.lostrat:osmdroid-mapsforge:7.0.2-lostrat-SNAPSHOT")
-implementation("com.github.lostrat:osmdroid-geopackage:7.0.2-lostrat-SNAPSHOT")
-```
-
-Maven Local is just a folder: `~/.m2/repository` (on Windows `C:\Users\<you>\.m2\repository`).
-After publishing you should find
-`com/github/lostrat/osmdroid-android/7.0.2-lostrat-SNAPSHOT/osmdroid-android-7.0.2-lostrat-SNAPSHOT.aar`
-in there. If Gradle reports "Could not find com.github.lostrat:...", that file is missing or the
-version string differs from the fork's `pom.version`. Note the two group ids are different on
-purpose: JitPack prefixes the GitHub owner and repo, Maven Local uses the fork's own `pom.groupId`.
-Gradle's own explanation of `mavenLocal()` is in
-[Declaring repositories](https://docs.gradle.org/current/userguide/declaring_repositories_basics.html).
 
 ## Dependencies
 
